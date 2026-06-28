@@ -1,0 +1,108 @@
+================================================
+  SISTEMA DE GESTIÓN DE COBRANZA - SOLICONT
+  Desarrollado en Python + Streamlit + SQLite
+================================================
+
+REQUISITO PREVIO:
+  Tener Python 3 instalado en tu PC.
+  Descargar en: https://www.python.org/downloads/
+  (Marcar la opción "Add Python to PATH" al instalar)
+
+------------------------------------------------
+PASOS PARA EJECUTAR EL SISTEMA:
+------------------------------------------------
+
+PASO 1 - Abrir la terminal en la carpeta del proyecto:
+  → En Windows: Click derecho dentro de la carpeta
+                del proyecto → "Abrir en Terminal"
+                o "Abrir ventana de PowerShell aquí"
+  → En VS Code: Ctrl + J (abre la terminal integrada)
+
+PASO 2 - Crear el entorno virtual de Python:
+  python -m venv .venv
+
+PASO 3 - Instalar las dependencias del proyecto:
+  .venv\Scripts\pip install -r requirements.txt
+  
+  (Este paso puede tardar unos minutos la primera vez
+   porque descarga los paquetes necesarios)
+
+PASO 4 - Ejecutar el sistema:
+  .venv\Scripts\streamlit run main.py
+
+PASO 5 - El sistema se abre automáticamente en el
+         navegador web en la dirección:
+         http://localhost:8501
+
+------------------------------------------------
+CREDENCIALES DE ACCESO (cuentas de prueba):
+------------------------------------------------
+
+  Usuario: admin      Contraseña: admin123  (Administrador)
+  Usuario: atorres    Contraseña: gestor123 (Gestora)
+  Usuario: lquispe    Contraseña: gestor123 (Supervisor)
+
+------------------------------------------------
+BASE DE DATOS:
+------------------------------------------------
+
+  El sistema usa SQLite (integrado en Python).
+  Al ejecutar por primera vez se crea automáticamente
+  el archivo "solicont.db" en la carpeta del proyecto.
+  Este archivo contiene todas las tablas y datos.
+
+  Tablas de la base de datos (3FN):
+  - clientes
+  - deudas
+  - gestiones_cobranza
+  - compromisos_pago
+  - pagos
+  - seguimientos
+  - usuarios
+  - empresas_acreedoras
+
+  Para visualizar la BD gráficamente, descargar:
+  DB Browser for SQLite → https://sqlitebrowser.org/dl/
+
+------------------------------------------------
+ESTRUCTURA DE ARCHIVOS DEL PROYECTO:
+------------------------------------------------
+
+  main.py                   → Punto de entrada principal
+  requirements.txt          → Dependencias del proyecto
+  README.md                 → Documentación del sistema
+  solicont.db               → Base de datos SQLite
+  src/
+  ├── database.py           → Conexión BD y funciones CRUD
+  ├── auth.py               → Autenticación y sesiones
+  ├── algorithms.py         → QuickSort, MergeSort, Búsqueda
+  ├── data_structures.py    → Arreglos paralelos y estructuras
+  └── views/
+      ├── dashboard.py      → Panel de control
+      ├── clientes.py       → Gestión de clientes
+      ├── deudas.py         → Gestión de deudas
+      ├── cobranzas.py      → Gestiones de cobranza
+      ├── compromisos.py    → Compromisos de pago
+      ├── seguimientos.py   → Seguimientos programados
+      ├── pagos.py          → Registro de pagos
+      ├── reportes.py       → Reportes y gráficos
+      └── admin.py          → Administración del sistema
+
+------------------------------------------------
+CONCEPTOS ACADÉMICOS IMPLEMENTADOS:
+------------------------------------------------
+
+  ✓ Algoritmo QuickSort    → src/algorithms.py
+  ✓ Algoritmo MergeSort    → src/algorithms.py
+  ✓ Algoritmo Bubble Sort  → src/data_structures.py
+  ✓ Búsqueda Binaria       → src/algorithms.py
+  ✓ Búsqueda Lineal        → src/algorithms.py
+  ✓ Arreglos Paralelos     → src/data_structures.py
+  ✓ Estructuras Combinadas → src/data_structures.py
+  ✓ Funciones Reutilizables→ src/database.py
+  ✓ Clases y Objetos (POO) → src/data_structures.py
+  ✓ Recursividad           → quicksort() y mergesort()
+  ✓ Base de datos 3FN      → solicont.db (8 tablas)
+  ✓ Hash SHA-256           → src/auth.py
+
+================================================

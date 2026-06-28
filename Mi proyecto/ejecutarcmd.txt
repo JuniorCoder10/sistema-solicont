@@ -1,0 +1,15 @@
+# 1. Crear el nuevo entorno virtual para esa PC
+python -m venv .venv
+
+# 2. Activar el entorno
+.venv\Scripts\activate
+
+# 3. Instalar las dependencias (se descargarán de internet en esa PC)
+pip install -r requirements.txt
+
+# 4. Iniciar el sistema
+streamlit run main.py
+
+
+
+.venv\Scripts\streamlit run main.py
