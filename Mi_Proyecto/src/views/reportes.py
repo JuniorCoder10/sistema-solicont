@@ -3,6 +3,7 @@
 # Genera reportes de recuperación de cartera, morosos,
 # productividad de gestores, usando algoritmos de ordenamiento.
 
+import io
 import streamlit as st
 import plotly.express as px
 import plotly.graph_objects as go
@@ -23,6 +24,45 @@ from src.data_structures import (
     agrupar_resultados_por_tipo,
 )
 from src.database import obtener_todas_las_gestiones
+
+
+def obtener_excel_download_link(df):
+    """Genera bytes de Excel para descarga en Streamlit."""
+    val = io.BytesIO()
+    with pd.ExcelWriter(val, engine='openpyxl') as writer:
+        df.to_excel(writer, index=False, sheet_name='Reporte')
+    return val.getvalue()
+
+
+def obtener_csv_download_link(df):
+    """Genera bytes de CSV para descarga en Streamlit."""
+    return df.to_csv(index=False, encoding='utf-8-sig').encode('utf-8-sig')
+
+
+def mostrar_opciones_descarga(df, filename_prefix="reporte"):
+    """Renderiza botones de descarga para CSV y Excel en columnas estilizadas."""
+    col_d1, col_d2 = st.columns(2)
+    with col_d1:
+        st.download_button(
+            label="📥 Descargar CSV",
+            data=obtener_csv_download_link(df),
+            file_name=f"{filename_prefix}.csv",
+            mime="text/csv",
+            use_container_width=True,
+        )
+    with col_d2:
+        try:
+            excel_data = obtener_excel_download_link(df)
+            st.download_button(
+                label="📥 Descargar Excel",
+                data=excel_data,
+                file_name=f"{filename_prefix}.xlsx",
+                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                use_container_width=True,
+            )
+        except Exception as e:
+            st.error(f"Error al preparar el archivo Excel: {e}")
+
 
 
 def mostrar_reportes():
@@ -79,6 +119,9 @@ def _reporte_recuperacion():
             height=350,
         )
         st.plotly_chart(fig, use_container_width=True)
+        # Opciones de descarga para la recuperación mensual
+        with st.expander("📥 Descargar Datos de Recuperación Mensual"):
+            mostrar_opciones_descarga(df_mes, "recuperacion_mensual")
     else:
         st.info("Aún no hay pagos registrados.")
 
@@ -109,6 +152,25 @@ def _reporte_recuperacion():
         with col4:
             st.metric("↓ Deuda Mínima", f"S/ {stats['minimo']:,.2f}")
 
+        # Opciones de descarga para el listado detallado de deudas
+        df_todas_deudas = pd.DataFrame(lista_deudas)
+        cols_deudas = {
+            'cliente_nombre': 'Cliente',
+            'dni_ruc': 'DNI/RUC',
+            'empresa_nombre': 'Empresa Acreedora',
+            'tipo_deuda': 'Tipo de Deuda',
+            'fecha_vencimiento': 'Fecha Vencimiento',
+            'monto_original': 'Monto Original (S)',
+            'intereses': 'Intereses (S)',
+            'mora': 'Mora (S)',
+            'monto_pendiente': 'Monto Pendiente (S)',
+            'estado': 'Estado'
+        }
+        df_todas_deudas_vis = df_todas_deudas[[c for c in cols_deudas if c in df_todas_deudas.columns]].rename(columns=cols_deudas)
+        st.write("")
+        with st.expander("📥 Descargar Listado Detallado de Deudas (Excel/CSV)"):
+            mostrar_opciones_descarga(df_todas_deudas_vis, "reporte_deudas_detalle")
+
 
 def _reporte_morosos():
     """Reporte de clientes morosos ordenados por deuda (QuickSort)."""
@@ -133,14 +195,6 @@ def _reporte_morosos():
     with col2:
         st.metric("Cartera en Mora", f"S/ {total_monto:,.2f}")
 
-    st.info(f"""
-    🔬 **Proceso Académico de Ordenamiento:**
-    1. Se cargaron {total_morosos} clientes morosos en **arreglos paralelos**
-       (nombres, montos, celulares, cantidad de deudas)
-    2. Se aplicó **QuickSort** al arreglo de montos de mayor a menor
-    3. El resultado ya aparece ordenado correctamente abajo
-    """)
-
     # Construir DataFrame a partir de los arreglos paralelos
     df_morosos = pd.DataFrame({
         'Cliente':           resumen['nombres'],
@@ -154,10 +208,18 @@ def _reporte_morosos():
         lambda x: f"{x:,.2f}"
     )
 
-    # Agregar columna de prioridad (top N recibe badge rojo)
-    df_morosos.insert(0, '#', range(1, len(df_morosos) + 1))
-
     st.dataframe(df_morosos, use_container_width=True, hide_index=True)
+
+    # Opciones de descarga para ranking de morosos
+    df_morosos_descarga = pd.DataFrame({
+        'Ranking':           range(1, len(df_morosos) + 1),
+        'Cliente':           resumen['nombres'],
+        'Celular':           resumen['celulares'],
+        'Deudas Activas':    resumen['cantidad_deudas'],
+        'Total Pendiente (S/)': resumen['montos_pendientes'],
+    })
+    with st.expander("📥 Descargar Ranking de Clientes Morosos"):
+        mostrar_opciones_descarga(df_morosos_descarga, "ranking_clientes_morosos")
 
     # Gráfico de barras horizontal de top 10 morosos
     top_10 = list(zip(resumen['nombres'][:10], resumen['montos_pendientes'][:10]))
@@ -218,6 +280,10 @@ def _reporte_productividad():
 
     st.dataframe(df_gestores, use_container_width=True, hide_index=True)
 
+    # Opciones de descarga para productividad de gestores
+    with st.expander("📥 Descargar Reporte de Productividad de Gestores"):
+        mostrar_opciones_descarga(df_gestores, "productividad_gestores")
+
     # Gráfico de barras agrupadas
     if len(df_gestores) > 0:
         fig = go.Figure()
@@ -267,13 +333,6 @@ def _reporte_resultados_gestion():
     # Usar función académica de agrupación por diccionario de contadores
     contadores = agrupar_resultados_por_tipo(lista_gestiones)
 
-    st.info(f"""
-    🔬 **Proceso Académico — Estructura Combinada:**
-    Se usa un **Diccionario de Contadores** para agrupar resultados:
-    `{{'No contesta': N, 'Promesa de pago': M, ...}}`
-    Implementado manualmente sin pandas groupby para fines académicos.
-    """)
-
     # Mostrar tabla de contadores
     df_cont = pd.DataFrame(
         [(k, v) for k, v in sorted(contadores.items(), key=lambda x: x[1], reverse=True)],
@@ -305,6 +364,10 @@ def _reporte_resultados_gestion():
         )
         st.plotly_chart(fig, use_container_width=True)
 
+    # Opciones de descarga para resultados de gestión
+    with st.expander("📥 Descargar Resultados de Gestión (Resumen)"):
+        mostrar_opciones_descarga(df_cont[['Resultado', 'Cantidad']], "resultados_gestion_resumen")
+
     # Mostrar compromisos pendientes de vencer
     st.divider()
     st.subheader("⏰ Compromisos por Vencer")
@@ -327,5 +390,20 @@ def _reporte_resultados_gestion():
         df_vis = df_comp[[c for c in cols if c in df_comp.columns]].rename(columns=cols)
         df_vis['Monto (S/)'] = df_vis['Monto (S/)'].apply(lambda x: f"{x:,.2f}")
         st.dataframe(df_vis, use_container_width=True, hide_index=True)
+
+        # Opciones de descarga para todos los compromisos pendientes de vencer
+        df_comp_descarga = pd.DataFrame(pendientes_ord)
+        cols_descarga = {
+            'fecha_prometida': 'Fecha Prometida',
+            'cliente_nombre': 'Cliente',
+            'celular': 'Celular',
+            'monto_prometido': 'Monto Prometido (S/)',
+            'estado': 'Estado',
+            'responsable': 'Responsable'
+        }
+        df_comp_descarga_vis = df_comp_descarga[[c for c in cols_descarga if c in df_comp_descarga.columns]].rename(columns=cols_descarga)
+        st.write("")
+        with st.expander("📥 Descargar Listado de Compromisos por Vencer (Excel/CSV)"):
+            mostrar_opciones_descarga(df_comp_descarga_vis, "compromisos_por_vencer")
     else:
         st.success("No hay compromisos pendientes por vencer.")
