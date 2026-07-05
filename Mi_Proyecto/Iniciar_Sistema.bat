@@ -12,6 +12,11 @@ echo.
 :: 1. Intentar usar el entorno virtual (.venv) si existe y tiene streamlit
 if exist ".venv\Scripts\streamlit.exe" (
     echo [ENTORNO] Usando entorno virtual local venv...
+    .venv\Scripts\python.exe -c "import fpdf" >nul 2>nul
+    if errorlevel 1 (
+        echo [INSTALACION] Instalando fpdf2 en el entorno virtual...
+        .venv\Scripts\python.exe -m pip install fpdf2
+    )
     echo Abriendo la aplicacion en tu navegador...
     call .venv\Scripts\streamlit.exe run main.py
     exit
@@ -31,14 +36,14 @@ if errorlevel 1 (
     exit /b
 )
 
-:: Verificar si streamlit está instalado en el Python global
-python -c "import streamlit" >nul 2>nul
+:: Verificar si streamlit y fpdf2 están instalados en el Python global
+python -c "import streamlit; import fpdf" >nul 2>nul
 if errorlevel 1 (
-    echo [INSTALACION] Dependencias no encontradas en tu Python global.
+    echo [INSTALACION] Dependencias no encontradas o incompletas en tu Python global.
     echo Instalando librerias necesarias directamente en el sistema - requiere internet la primera vez...
     echo.
     python -m pip install --upgrade pip
-    python -m pip install -r requirements.txt python-docx fpdf2
+    python -m pip install -r requirements.txt
     if errorlevel 1 (
         echo.
         echo [ERROR] Hubo un problema al instalar las dependencias globales.
