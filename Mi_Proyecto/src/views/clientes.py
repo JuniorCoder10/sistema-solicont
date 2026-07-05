@@ -12,8 +12,11 @@ from src.database import (
     insertar_cliente,
     actualizar_cliente,
     eliminar_cliente,
+    registrar_log_actividad,
 )
-from src.algorithms import verificar_duplicado_dni, busqueda_lineal
+from src.algorithms import verificar_duplicado_dni, busqueda_lineal, busqueda_binaria_por_dni, quicksort
+from src.auth import obtener_usuario_actual
+from src.views.reportes import _reporte_por_cliente
 
 
 # Listas de opciones para los campos desplegables
@@ -35,10 +38,11 @@ def mostrar_clientes():
     st.caption("Registre, edite, busque y elimine clientes del sistema.")
 
     # Pestañas principales del módulo
-    tab_lista, tab_registro, tab_editar = st.tabs([
-        "📋 Lista de Clientes",
+    tab_lista, tab_registro, tab_editar, tab_reporte = st.tabs([
+        "🔍 Buscar Cliente",
         "➕ Registrar Cliente",
         "✏️ Editar / Eliminar",
+        "📄 Reporte por Cliente",
     ])
 
     # PESTAÑA 1: Lista y Búsqueda de Clientes
@@ -52,6 +56,10 @@ def mostrar_clientes():
     # PESTAÑA 3: Editar o Eliminar
     with tab_editar:
         _formulario_editar_cliente()
+
+    # PESTAÑA 4: Estado de Cuenta del Cliente (Reporte)
+    with tab_reporte:
+        _reporte_por_cliente()
 
 
 def _mostrar_lista_clientes():
@@ -77,20 +85,43 @@ def _mostrar_lista_clientes():
     clientes = obtener_todos_los_clientes()
     lista_dicts = [dict(c) for c in clientes]
 
-    # Aplicar búsqueda lineal si hay texto de búsqueda
+    # Registrar log de auditoría si se inició una búsqueda
     if texto_busqueda:
-        # Buscar en nombres + apellidos (campo compuesto)
-        por_nombre   = busqueda_lineal(lista_dicts, 'nombres', texto_busqueda)
-        por_apellido = busqueda_lineal(lista_dicts, 'apellidos', texto_busqueda)
-        por_dni      = busqueda_lineal(lista_dicts, 'dni_ruc', texto_busqueda)
+        try:
+            user_actual = obtener_usuario_actual()
+            if user_actual:
+                registrar_log_actividad(
+                    user_actual['usuario'],
+                    f"Búsqueda en padrón de clientes con término: '{texto_busqueda}'"
+                )
+        except Exception:
+            pass
 
-        # Unir resultados sin duplicar (usando set de IDs)
-        ids_encontrados = set()
-        lista_filtrada  = []
-        for c in por_nombre + por_apellido + por_dni:
-            if c['id'] not in ids_encontrados:
-                ids_encontrados.add(c['id'])
-                lista_filtrada.append(c)
+    # Aplicar búsqueda lineal o binaria O(log n)
+    if texto_busqueda:
+        if texto_busqueda.isdigit():
+            # Si busca por número, aplicamos Búsqueda Binaria O(log n)
+            # Requisito: la lista debe estar ordenada
+            lista_ordenada = quicksort(lista_dicts, 'dni_ruc', ascendente=True)
+            idx = busqueda_binaria_por_dni(lista_ordenada, texto_busqueda)
+            if idx != -1:
+                lista_filtrada = [lista_ordenada[idx]]
+            else:
+                lista_filtrada = []
+            st.caption("⚡ *Búsqueda optimizada por documento con Búsqueda Binaria O(log n)*")
+        else:
+            # Buscar por nombre o apellido usando Búsqueda Lineal O(n)
+            por_nombre   = busqueda_lineal(lista_dicts, 'nombres', texto_busqueda)
+            por_apellido = busqueda_lineal(lista_dicts, 'apellidos', texto_busqueda)
+            
+            # Unir resultados sin duplicar
+            ids_encontrados = set()
+            lista_filtrada  = []
+            for c in por_nombre + por_apellido:
+                if c['id'] not in ids_encontrados:
+                    ids_encontrados.add(c['id'])
+                    lista_filtrada.append(c)
+            st.caption("🔍 *Búsqueda parcial de texto con Búsqueda Lineal O(n)*")
     else:
         lista_filtrada = lista_dicts
 

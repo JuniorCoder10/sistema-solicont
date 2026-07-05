@@ -719,10 +719,11 @@ def obtener_todos_los_pagos():
     cursor = conn.cursor()
     cursor.execute("""
         SELECT p.*, c.nombres || ' ' || c.apellidos AS cliente_nombre,
-               d.tipo_deuda
+               d.tipo_deuda, e.razon_social as empresa_nombre
         FROM pagos p
         JOIN clientes c ON p.id_cliente = c.id
         JOIN deudas d ON p.id_deuda = d.id
+        LEFT JOIN empresas_acreedoras e ON d.id_empresa = e.id
         ORDER BY p.fecha_pago DESC
     """)
     resultado = cursor.fetchall()
@@ -921,3 +922,17 @@ def obtener_clientes_morosos():
     resultado = cursor.fetchall()
     conn.close()
     return resultado
+
+
+def registrar_log_actividad(usuario, accion):
+    """Registra una acción en la bitácora de auditoría (logging de seguridad)."""
+    import datetime
+    import os
+    try:
+        base_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        log_path = os.path.join(base_dir, "logs_actividad.txt")
+        fecha_hora = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        with open(log_path, "a", encoding="utf-8") as f:
+            f.write(f"[{fecha_hora}] Usuario: {usuario} | Accion: {accion}\n")
+    except Exception as e:
+        print(f"Error al escribir log: {e}")
