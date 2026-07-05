@@ -1,0 +1,20 @@
+# Entornos virtuales
+.venv/
+venv/
+ENV/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Base de datos local (evita sobreescribir tus datos con Git)
+solicont.db
+
+# Bitácoras de logs
+logs_actividad.txt
+
+# Configuraciones de editor
+.vscode/
+.idea/
