@@ -169,6 +169,21 @@ def aplicar_estilos_css():
         box-shadow: 0 6px 20px rgba(99, 102, 241, 0.45) !important;
     }
 
+    /* BOTÓN DE CERRAR SESIÓN EN SIDEBAR (LETRAS NEGRAS) */
+    [data-testid="stSidebar"] .stButton > button {
+        background: #f8fafc !important;
+        color: #0f1117 !important;
+        border: 1px solid rgba(0, 0, 0, 0.15) !important;
+        box-shadow: none !important;
+    }
+
+    [data-testid="stSidebar"] .stButton > button:hover {
+        background: #e2e8f0 !important;
+        color: #000000 !important;
+        transform: none !important;
+        box-shadow: none !important;
+    }
+
        CAMPOS DE ENTRADA (Inputs, Selectbox, Textarea)
     .stTextInput > div > div > input,
     .stNumberInput > div > div > input,

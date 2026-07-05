@@ -28,9 +28,14 @@ ESTADOS  = ["Activo", "Inactivo"]
 
 
 def mostrar_admin():
-    """Renderiza el módulo de administración (solo para Admin y Supervisor)."""
+    """Renderiza el módulo de administración general (solo Administradores y Supervisores)."""
 
     st.markdown("## ⚙️ Administración del Sistema")
+    st.caption("Gestione usuarios, roles, accesos y empresas acreedoras.")
+
+    if 'admin_mensaje_exito' in st.session_state:
+        st.success(st.session_state.pop('admin_mensaje_exito'))
+        st.balloons()
 
     # Verificar si el usuario tiene permisos mínimos (Supervisor o Administrador)
     if not es_supervisor_o_admin():
@@ -224,7 +229,8 @@ def _formulario_nuevo_usuario():
     if enviado:
         exito, msg = registrar_nuevo_usuario(nombre, usuario, contrasena, confirmar, cargo, rol)
         if exito:
-            st.success(f"✅ {msg}")
+            st.session_state['admin_mensaje_exito'] = f"Usuario '{usuario}' registrado exitosamente."
+            st.rerun()
         else:
             st.error(f"❌ {msg}")
 
