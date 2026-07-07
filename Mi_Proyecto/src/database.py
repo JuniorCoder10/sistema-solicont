@@ -170,6 +170,23 @@ def inicializar_base_de_datos():
     if 'foto' not in columnas:
         cursor.execute("ALTER TABLE usuarios ADD COLUMN foto TEXT")
 
+    # TABLA: evaluaciones_gestores
+    # Guarda evaluaciones de habilidades blandas del personal (gestores)
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS evaluaciones_gestores (
+            id              INTEGER PRIMARY KEY AUTOINCREMENT,
+            gestor_usuario  TEXT    NOT NULL UNIQUE,  -- Nombre de usuario del gestor
+            empatia         REAL    DEFAULT 3.0,      -- Puntuación de 1 a 5
+            negociacion     REAL    DEFAULT 3.0,      -- Puntuación de 1 a 5
+            comunicacion    REAL    DEFAULT 3.0,      -- Puntuación de 1 a 5
+            resolucion      REAL    DEFAULT 3.0,      -- Puntuación de 1 a 5
+            asertividad     REAL    DEFAULT 3.0,      -- Puntuación de 1 a 5
+            observaciones   TEXT,                     -- Notas del evaluador
+            fecha_registro  TEXT    DEFAULT (datetime('now','localtime')),
+            FOREIGN KEY (gestor_usuario) REFERENCES usuarios(usuario) ON DELETE CASCADE
+        )
+    """)
+
     conn.commit()
     conn.close()
     print("Base de datos inicializada correctamente.")
@@ -936,3 +953,171 @@ def registrar_log_actividad(usuario, accion):
             f.write(f"[{fecha_hora}] Usuario: {usuario} | Accion: {accion}\n")
     except Exception as e:
         print(f"Error al escribir log: {e}")
+
+
+# ==========================================
+# FUNCIONES CRUD Y REPORTES PARA GESTORES
+# ==========================================
+
+def obtener_resumen_detallado_gestores():
+    """
+    Retorna estadísticas consolidadas para cada gestor/usuario con rol pertinente.
+    Para cada uno calcula: total de gestiones, compromisos generados, compromisos
+    cumplidos, incumplidos, pendientes y monto total recuperado de compromisos pagados.
+    """
+    conn = obtener_conexion()
+    cursor = conn.cursor()
+    
+    # Esta consulta calcula las métricas por subconsultas para evitar duplicar
+    # registros debido a relaciones uno a muchos entre gestiones y compromisos.
+    consulta = """
+        SELECT 
+            u.id,
+            u.nombre AS gestor_nombre,
+            u.usuario AS gestor_usuario,
+            u.cargo,
+            u.rol,
+            (
+                SELECT COUNT(*) 
+                FROM gestiones_cobranza g 
+                WHERE g.gestor = u.usuario OR g.gestor = u.nombre
+            ) AS total_gestiones,
+            (
+                SELECT COUNT(*) 
+                FROM compromisos_pago cp 
+                JOIN gestiones_cobranza g ON cp.id_gestion = g.id 
+                WHERE g.gestor = u.usuario OR g.gestor = u.nombre
+            ) AS total_compromisos,
+            (
+                SELECT COUNT(*) 
+                FROM compromisos_pago cp 
+                JOIN gestiones_cobranza g ON cp.id_gestion = g.id 
+                WHERE (g.gestor = u.usuario OR g.gestor = u.nombre) AND cp.estado = 'Cumplido'
+            ) AS compromisos_cumplidos,
+            (
+                SELECT COUNT(*) 
+                FROM compromisos_pago cp 
+                JOIN gestiones_cobranza g ON cp.id_gestion = g.id 
+                WHERE (g.gestor = u.usuario OR g.gestor = u.nombre) AND cp.estado = 'Incumplido'
+            ) AS compromisos_incumplidos,
+            (
+                SELECT COUNT(*) 
+                FROM compromisos_pago cp 
+                JOIN gestiones_cobranza g ON cp.id_gestion = g.id 
+                WHERE (g.gestor = u.usuario OR g.gestor = u.nombre) AND cp.estado = 'Pendiente'
+            ) AS compromisos_pendientes,
+            (
+                SELECT COALESCE(SUM(cp.monto_prometido), 0.0) 
+                FROM compromisos_pago cp 
+                JOIN gestiones_cobranza g ON cp.id_gestion = g.id 
+                WHERE (g.gestor = u.usuario OR g.gestor = u.nombre) AND cp.estado = 'Cumplido'
+            ) AS monto_recuperado
+        FROM usuarios u
+        WHERE u.rol IN ('Gestor', 'Supervisor', 'Administrador') AND u.estado = 'Activo'
+        ORDER BY total_gestiones DESC
+    """
+    cursor.execute(consulta)
+    resultado = cursor.fetchall()
+    conn.close()
+    return resultado
+
+
+def obtener_llamadas_por_dia_gestores():
+    """
+    Retorna el número de llamadas realizadas por día por cada gestor activo.
+    Solo considera gestiones donde el medio es 'Llamada'.
+    """
+    conn = obtener_conexion()
+    cursor = conn.cursor()
+    consulta = """
+        SELECT 
+            g.fecha,
+            u.nombre AS gestor_nombre,
+            u.usuario AS gestor_usuario,
+            COUNT(g.id) AS total_llamadas
+        FROM gestiones_cobranza g
+        JOIN usuarios u ON g.gestor = u.usuario OR g.gestor = u.nombre
+        WHERE g.medio_contacto = 'Llamada' AND u.estado = 'Activo'
+        GROUP BY g.fecha, u.usuario
+        ORDER BY g.fecha ASC
+    """
+    cursor.execute(consulta)
+    resultado = cursor.fetchall()
+    conn.close()
+    return resultado
+
+
+def obtener_clientes_mas_contactados_por_gestor(gestor_usuario_o_nombre, limite=8):
+    """
+    Retorna la lista de clientes con mayor número de gestiones realizadas
+    por un gestor específico.
+    """
+    conn = obtener_conexion()
+    cursor = conn.cursor()
+    consulta = """
+        SELECT 
+            c.dni_ruc,
+            c.nombres || ' ' || c.apellidos AS cliente_nombre,
+            c.celular,
+            COUNT(g.id) AS cantidad_contactos,
+            MAX(g.fecha || ' ' || g.hora) AS ultimo_contacto,
+            (
+                SELECT r.resultado 
+                FROM gestiones_cobranza r 
+                WHERE r.id_cliente = c.id AND (r.gestor = ? OR r.gestor = (SELECT nombre FROM usuarios WHERE usuario = ?))
+                ORDER BY r.fecha DESC, r.hora DESC 
+                LIMIT 1
+            ) AS ultimo_resultado
+        FROM gestiones_cobranza g
+        JOIN clientes c ON g.id_cliente = c.id
+        WHERE g.gestor = ? OR g.gestor = (SELECT nombre FROM usuarios WHERE usuario = ?)
+        GROUP BY c.id
+        ORDER BY cantidad_contactos DESC
+        LIMIT ?
+    """
+    cursor.execute(consulta, (gestor_usuario_o_nombre, gestor_usuario_o_nombre, gestor_usuario_o_nombre, gestor_usuario_o_nombre, limite))
+    resultado = cursor.fetchall()
+    conn.close()
+    return resultado
+
+
+def obtener_evaluaciones_gestores():
+    """
+    Recupera todas las evaluaciones de habilidades blandas de los gestores.
+    Retorna un diccionario mapeando el usuario del gestor a su registro de evaluación.
+    """
+    conn = obtener_conexion()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM evaluaciones_gestores")
+    resultado = cursor.fetchall()
+    conn.close()
+    return {r['gestor_usuario']: dict(r) for r in resultado}
+
+
+def guardar_evaluacion_gestor(gestor_usuario, empatia, negociacion, comunicacion, resolucion, asertividad, observaciones):
+    """
+    Registra o actualiza la evaluación de habilidades blandas de un gestor.
+    Utiliza ON CONFLICT para inserción o actualización automática.
+    """
+    conn = obtener_conexion()
+    cursor = conn.cursor()
+    try:
+        cursor.execute("""
+            INSERT INTO evaluaciones_gestores 
+            (gestor_usuario, empatia, negociacion, comunicacion, resolucion, asertividad, observaciones)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT(gestor_usuario) DO UPDATE SET
+                empatia = excluded.empatia,
+                negociacion = excluded.negociacion,
+                comunicacion = excluded.comunicacion,
+                resolucion = excluded.resolucion,
+                asertividad = excluded.asertividad,
+                observaciones = excluded.observaciones,
+                fecha_registro = datetime('now','localtime')
+        """, (gestor_usuario, empatia, negociacion, comunicacion, resolucion, asertividad, observaciones))
+        conn.commit()
+        return True, "Evaluación de habilidades blandas guardada con éxito."
+    except sqlite3.Error as e:
+        return False, f"Error en base de datos al guardar evaluación: {str(e)}"
+    finally:
+        conn.close()

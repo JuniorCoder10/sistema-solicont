@@ -40,6 +40,7 @@ from src.views.compromisos import mostrar_compromisos
 from src.views.seguimientos import mostrar_seguimientos
 from src.views.pagos       import mostrar_pagos
 from src.views.reportes    import mostrar_reportes
+from src.views.gestores    import mostrar_gestores
 from src.views.admin       import mostrar_admin
 from src.views.perfil      import mostrar_perfil
 
@@ -453,6 +454,7 @@ def mostrar_barra_lateral():
         # Supervisor / Coordinador y Administrador pueden ver Reportes y Administración
         if usuario['rol'] in ['Administrador', 'Supervisor']:
             opciones_menu["📊  Reportes"] = "Reportes"
+            opciones_menu["👥  Gestores"] = "Gestores"
             opciones_menu["⚙️  Administración"] = "Admin"
 
         # Todos los usuarios pueden ver su propio perfil
@@ -510,6 +512,7 @@ def enrutar_pagina(pagina):
         "Seguimientos": mostrar_seguimientos,
         "Pagos":        mostrar_pagos,
         "Reportes":     mostrar_reportes,
+        "Gestores":     mostrar_gestores,
         "Admin":        mostrar_admin,
         "Perfil":       mostrar_perfil,
     }
